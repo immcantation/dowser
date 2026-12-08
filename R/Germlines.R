@@ -1339,23 +1339,45 @@ checkGenesUCA <- function(sub, cons, v, cdr3, j, tree_df, subDir, target_clone, 
 # @param target_clone  The specific clone_id of interest 
 # @param repertoire_wide  A logical that indicates if tree building was done on 
 #                         a repertoire wide level or not 
-getTreeTable <- function(dir, sub_dir, target_clone, repertoire_wide){
+# @param build     The build used to make the trees
+getTreeTable <- function(dir, sub_dir, target_clone, repertoire_wide, build){
   if(repertoire_wide){
-    tree_df <- suppressWarnings(read.table(file = file.path(dir, "sample", "sample_recon_sample",
-                                                            paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
-                                           header = F, sep = "\t"))
-    file.copy(file.path(dir, "sample", "sample_recon_sample",
-                        paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
-              file.path(sub_dir, paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
-              overwrite = TRUE)
+    if(build == "igphyml"){
+      tree_df <- suppressWarnings(read.table(file = file.path(dir, "sample", "sample_recon_sample",
+                                                              paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
+                                             header = F, sep = "\t"))
+      file.copy(file.path(dir, "sample", "sample_recon_sample",
+                          paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
+                file.path(sub_dir, paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
+                overwrite = TRUE)
+    } else if(build == "pml"){
+      pml_file <- file.path(dir, paste0("sample_", target_clone), "codon_table.txt")
+      if(!file.exists(pml_file)){
+        stop("pml codon table not found for clone ", target_clone, ": ", pml_file)
+      }
+      tree_df <- read.table(file = pml_file, header = FALSE, sep = "\t")
+      file.copy(pml_file, file.path(sub_dir, paste0(target_clone, "_pml_codon_table.txt")),
+                overwrite = TRUE)
+    }
   } else{
-    tree_df <- suppressWarnings(read.table(file = file.path(sub_dir, "sample", "sample_recon_sample",
-                                                            paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
-                                           header = F, sep = "\t"))
-    file.copy(file.path(sub_dir, "sample", "sample_recon_sample",
-                        paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
-              file.path(sub_dir, paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
-              overwrite = TRUE)
+    if(build == "igphyml"){
+      tree_df <- suppressWarnings(read.table(file = file.path(sub_dir, "sample", "sample_recon_sample",
+                                                              paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
+                                             header = F, sep = "\t"))
+      file.copy(file.path(sub_dir, "sample", "sample_recon_sample",
+                          paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
+                file.path(sub_dir, paste0(target_clone, ".fasta_igphyml_rootprobs_hlp.txt")), 
+                overwrite = TRUE)
+    } else if(build == "pml"){
+      pml_file <- file.path(sub_dir, paste0("sample_", target_clone), "codon_table.txt")
+      if(!file.exists(pml_file)){
+        stop("pml codon table not found for clone ", target_clone, ": ", pml_file)
+      }
+      tree_df <- read.table(file = pml_file, header = FALSE, sep = "\t")
+      file.copy(pml_file, file.path(sub_dir, paste0(target_clone, "_pml_codon_table.txt")),
+                overwrite = TRUE)
+    }
+
   }
   
   colnames(tree_df) = c("site", "codon", "partial_likelihood", "log_likelihood_site",
@@ -1686,7 +1708,7 @@ compute_germlines <- function(has_mult, sub_data_ref, v_len, j_len, tree_df_ref,
 
 # @param split_light  A logical to indicate if a clone shoule be split by light 
 #                     chain subgroup or not
-processCloneGermline <- function(target_clone, clones, data, exec, dir, id,
+processCloneGermline <- function(target_clone, clones, data, build, exec, dir, id,
                                  repertoire_wide = FALSE, partition = "single",
                                  quiet = 0, chain = "H", clone = "clone_id", 
                                  data_clone = "clone_id", cell = "cell_id", 
@@ -1713,21 +1735,40 @@ processCloneGermline <- function(target_clone, clones, data, exec, dir, id,
   }
   
   if(!repertoire_wide){
-    sub <- tryCatch({
-      getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
-               asrp = TRUE, nproc = 1, partition = partition, ...)
-    }, error = function(e){
-      message(paste("getTrees failed for clone", target_clone, "--retrying,",
-                    "Error was:", conditionMessage(e)))
-      tryCatch({
+    if(build == "igphyml"){
+      sub <- tryCatch({
         getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
                  asrp = TRUE, nproc = 1, partition = partition, ...)
-      }, error = function(e2){
-        message(paste("getTrees failed twice for clone", target_clone, "--skipping.", 
-                      "Final error was:", conditionMessage(e2)))
-        return(NULL)
+      }, error = function(e){
+        message(paste("getTrees failed for clone", target_clone, "--retrying,",
+                      "Error was:", conditionMessage(e)))
+        tryCatch({
+          getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
+                   asrp = TRUE, nproc = 1, partition = partition, ...)
+        }, error = function(e2){
+          message(paste("getTrees failed twice for clone", target_clone, "--skipping.", 
+                        "Final error was:", conditionMessage(e2)))
+          return(NULL)
+        })
       })
-    })
+    } else if(build == "pml"){
+      sub <- tryCatch({
+        getTrees(sub, build = "pml", rm_temp = FALSE, dir = subDir,
+                 asrp = TRUE, nproc = 1, ...)
+      }, error = function(e){
+        message(paste("getTrees failed for clone", target_clone, "--retrying,",
+                      "Error was:", conditionMessage(e)))
+        tryCatch({
+          getTrees(sub, build = "pml", rm_temp = FALSE, dir = subDir,
+                   asrp = TRUE, nproc = 1, ...)
+        }, error = function(e2){
+          message(paste("getTrees failed twice for clone", target_clone, "--skipping.", 
+                        "Final error was:", conditionMessage(e2)))
+          return(NULL)
+        })
+      })
+    }
+
     if(is.null(sub)){
       return(NULL)
     }
@@ -1783,7 +1824,7 @@ processCloneGermline <- function(target_clone, clones, data, exec, dir, id,
     cdr3_index <- (min(which(regions == "cdr3")) - 3):(max(which(regions == "cdr3")) + 3)
   }
   
-  tree_df <- getTreeTable(dir, subDir, target_clone, repertoire_wide)
+  tree_df <- getTreeTable(dir, subDir, target_clone, repertoire_wide, build)
   
   germline_values <- get_starting_junction(tree_df = tree_df, sub = sub, 
                                            regions = regions, quiet = quiet)
@@ -1927,25 +1968,51 @@ processCloneGermline <- function(target_clone, clones, data, exec, dir, id,
                         dup_singles = TRUE, minseq = 1,
                         split_light = split_light, ...)
     
-    file.rename(file.path(subDir, "sample"), file.path(subDir, "masked_sample"))
-    
+    # keep the pre-resolve tree output so the refit doesn't overwrite it
+    if(build == "igphyml"){
+      if(dir.exists(file.path(subDir, "sample"))){
+        file.rename(file.path(subDir, "sample"), file.path(subDir, "masked_sample"))
+      }
+    } else if(build == "pml"){
+      pml_dir <- file.path(subDir, paste0("sample_", target_clone))
+      if(dir.exists(pml_dir)){
+        file.rename(pml_dir, file.path(subDir, paste0("masked_sample_", target_clone)))
+      }
+    }
+
     sub <- tryCatch({
-      getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
-               asrp = TRUE, nproc = 1, partition = partition, ...)
+      if(build == "igphyml"){
+        getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
+                 asrp = TRUE, nproc = 1, partition = partition, ...)
+      } else if(build == "pml"){
+        getTrees(sub, build = "pml", rm_temp = FALSE, dir = subDir,
+                 asrp = TRUE, nproc = 1, ...)
+      }
     }, error = function(e){
       message(paste("getTrees failed for clone", target_clone, "--retrying,",
                     "Error was:", conditionMessage(e)))
       tryCatch({
-        getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
-                 asrp = TRUE, nproc = 1, partition = partition, ...)
+        if(build == "igphyml"){
+          getTrees(sub, build = "igphyml", exec = exec, rm_temp = FALSE, dir = subDir,
+                   asrp = TRUE, nproc = 1, partition = partition, ...)
+        } else if(build == "pml"){
+          getTrees(sub, build = "pml", rm_temp = FALSE, dir = subDir,
+                   asrp = TRUE, nproc = 1, ...)
+        }
       }, error = function(e2){
         message(paste("getTrees failed twice for clone", target_clone, "--skipping.",
                       "Final error was:", conditionMessage(e2)))
         return(NULL)
       })
     })
-    
-    tree_df <- getTreeTable(dir, subDir, target_clone, repertoire_wide)
+
+    if(is.null(sub)){
+      return(NULL)
+    }
+
+    # the refit is always a single-clone build in subDir, even if the
+    # original trees were built repertoire wide
+    tree_df <- getTreeTable(dir, subDir, target_clone, repertoire_wide = FALSE, build)
     regions <- sub$data[[1]]@region
     
     if(sub$data[[1]]@phylo_seq == "hlsequence"){
@@ -2137,11 +2204,17 @@ callOlga <- function(clones, dir, uca_script, python, max_iters, nproc, id, mode
     shQuote(path.expand(uca_script)), 
     "--args_json", shQuote(file.path(path.expand(dir), "olga_args.json")))
   
-  olga_check <- tryCatch(system(cmd), error=function(e)e)
-  if("error" %in% class(olga_check)){
-    stop("there was an error running the get_UCA script. This is likely due to 
-           not having the required python packages installed for the python version found
-           at", path.expand(Sys.which(python)))
+  olga_status <- tryCatch(system(cmd), error = function(e) e)
+  if (inherits(olga_status, "error") || olga_status != 0){
+    python_path <- path.expand(Sys.which(python))
+    if (!inherits(olga_status, "error") && olga_status == 127){
+      stop("could not run python at '", python, "'. Check the `python` argument.")
+    }
+    stop("get_UCA.py failed",
+         if (!inherits(olga_status, "error")) paste0(" (exit status ", olga_status, ")"),
+         ". See the Python error printed above. A common cause is missing Python ",
+         "packages (olga, logomaker, biopython, pandas, matplotlib) for the python ",
+         "found at ", python_path, ".")
   }
 }
 
@@ -2206,6 +2279,22 @@ readUcaLhood <- function(path, prefix = "uca"){
   values <- as.numeric(strsplit(gsub("\\[|\\]", "", line), ",")[[1]])
   stats::setNames(values[1:3],
                   paste0(prefix, c("_log_pgen", "_tree_log_likelihood", "_log_likelihood")))
+}
+
+# Combine a tree's model parameters with the UCA log-likelihoods
+# @param tree_params  The tree's $parameters (a phangorn pml fit or a list)
+# @param lhoods       Named UCA log-likelihood values (uca_*)
+# @return A named list. For pml builds only the UCA values are returned (the
+#         fit itself stays in the tree); for other builds (igphyml) the tree's
+#         parameters plus the UCA values
+combineUcaParameters <- function(tree_params, lhoods){
+  if(inherits(tree_params, "pml") || is.null(tree_params)){
+    parameters <- list()
+  } else{
+    parameters <- tree_params
+  }
+  parameters[names(lhoods)] <- as.list(lhoods)
+  parameters
 }
 
 # Adds the UCA to the clones object
@@ -2277,13 +2366,13 @@ updateClone <- function(clones, data, references, dir, id, nproc = 1,
                                        prefix = "uca_light"))
     }
 
-    parameters <- clone$trees[[1]]$parameters
-    if(is.null(parameters)){
-      parameters <- list()
+    parameters <- combineUcaParameters(clone$trees[[1]]$parameters, lhoods)
+    # keep the pml fit object intact in the tree; for other builds the tree
+    # parameters also carry the UCA values
+    if(!inherits(clone$trees[[1]]$parameters, "pml")){
+      clone$trees[[1]]$parameters <- parameters
     }
-    parameters[names(lhoods)] <- as.list(lhoods)
-    clone$trees[[1]]$parameters <- parameters
-    clone$parameters[[1]] <- parameters
+    clone$parameters <- list(parameters)
 
     uca_aa <- alakazam::translateDNA(uca)
     
@@ -2985,6 +3074,7 @@ maskAmbiguousReferenceSites <- function(clones, data, all_germlines,
 #' @param model_folder  The file path to the OLGA default model files for heavy chains
 #' @param references    Reference genes. See \link{readIMGT}
 #' @param dir           The file path of the directory of where data is saved. NULL is default.
+#' @param build         What tree building method to use. 
 #' @param model_folder_igk  The file path to the OLGA default model files for IGK
 #' @param model_folder_igl  The file path to the OLGA default model files for IGL
 #' @param partition     The partition model to use with IgPhyML. "single" is the default.
@@ -3021,8 +3111,8 @@ maskAmbiguousReferenceSites <- function(clones, data, all_germlines,
 #' }
 #' @seealso \link{getTrees} 
 #' @export
-getTreesAndUCAs <- function(clones, data, exec, model_folder, references, 
-                            dir = NULL, model_folder_igk = NULL, 
+getTreesAndUCAs <- function(clones, data, exec = NULL, model_folder, references, 
+                            dir = NULL, build = "pml", model_folder_igk = NULL, 
                             model_folder_igl = NULL,  partition = "single",
                             repertoire_wide = FALSE, python = "python3",
                             id = "sample", max_iters = 100, nproc = 1, 
@@ -3197,24 +3287,39 @@ getTreesAndUCAs <- function(clones, data, exec, model_folder, references,
     if(quiet > 0){
       print("constructing trees")
     }
-    
-    clones <- tryCatch({
-      if(chain == "HL" & partition != "hl"){
-        warning("Paired analysis is being requested but the paired partition is not being requested.",
-                " To build the best paired trees use partition = 'hl'")
-      } 
-      
-      getTrees(clones, build = "igphyml", exec = exec, rm_temp = FALSE, dir = dir,
-               asrp = TRUE, nproc = nproc, partition = partition, ...)
-    }, error = function(e){
-      stop(paste0("Error during tree building:\n", 
-                  e$message, "\n\n", 
-                  "This may be caused by one or more problemeatic clones, \n", 
-                  "Consider rerunning with `repertoire_wide = FALSE` ", 
-                  "to isolate failures at the clone level.\nThis will also allow ",
-                  "for results for the nonfailing clones"),
-           call. = FALSE)
-    })
+    if(build == "igphyml"){
+      clones <- tryCatch({
+        if(chain == "HL" & partition != "hl"){
+          warning("Paired analysis is being requested but the paired partition is not being requested.",
+                  " To build the best paired trees use partition = 'hl'")
+        } 
+        
+        getTrees(clones, build = "igphyml", exec = exec, rm_temp = FALSE, dir = dir,
+                 asrp = TRUE, nproc = nproc, partition = partition, ...)
+      }, error = function(e){
+        stop(paste0("Error during tree building:\n", 
+                    e$message, "\n\n", 
+                    "This may be caused by one or more problemeatic clones, \n", 
+                    "Consider rerunning with `repertoire_wide = FALSE` ", 
+                    "to isolate failures at the clone level.\nThis will also allow ",
+                    "for results for the nonfailing clones"),
+             call. = FALSE)
+      })
+    } else if(build == "pml"){
+      clones <- tryCatch({
+        getTrees(clones, build = "pml", rm_temp = FALSE, dir = dir,
+                 asrp = TRUE, nproc = nproc, ...)
+      }, error = function(e){
+        stop(paste0("Error during tree building:\n", 
+                    e$message, "\n\n", 
+                    "This may be caused by one or more problemeatic clones, \n", 
+                    "Consider rerunning with `repertoire_wide = FALSE` ", 
+                    "to isolate failures at the clone level.\nThis will also allow ",
+                    "for results for the nonfailing clones"),
+             call. = FALSE)
+      })
+    }
+
   }
   
   if(quiet > 0){
@@ -3225,7 +3330,7 @@ getTreesAndUCAs <- function(clones, data, exec, model_folder, references,
     clones$clone_id, function(x){
     result <- tryCatch({
       processCloneGermline(target_clone = x, clones = clones, data = data, 
-                           exec = exec,dir = dir,id = id, 
+                           build = build, exec = exec, dir = dir, id = id, 
                            repertoire_wide = repertoire_wide, 
                            partition = partition, quiet = quiet, chain = chain, 
                            clone = clone, data_clone = data_clone_val, 
@@ -3265,7 +3370,7 @@ getTreesAndUCAs <- function(clones, data, exec, model_folder, references,
     if(quiet > 0){
       print("refitting trees using the UCA as the germline")
     }
-    clones <- refitUCA(clones = clones, exec = exec, dir = dir, partition = partition,
+    clones <- refitUCA(clones = clones, build = build, exec = exec, dir = dir, partition = partition,
                        id = paste0(id, "_refit"), nproc = nproc, rm_temp = rm_temp,
                        quiet = quiet, ...)
   }
@@ -3276,7 +3381,8 @@ getTreesAndUCAs <- function(clones, data, exec, model_folder, references,
 
 #' \link{refitUCA} Refit the tree and ancestral sequence reconstruction using the inferred UCA
 #' @param clones     The output of \link{getTreesAndUCAs}
-#' @param exec       File path to the IgPhyML executable
+#' @param build      What tree building method to use, "igphyml" (default) or "pml".
+#' @param exec       File path to the IgPhyML executable. Only needed if \code{build = "igphyml"}
 #' @param dir        The file path of the directory of where data is saved. NULL is default.
 #' @param partition  The partition model to use with IgPhyML. "single" is the default.
 #' @param id         The run ID, sample by default
@@ -3293,25 +3399,40 @@ getTreesAndUCAs <- function(clones, data, exec, model_folder, references,
 #' tree parameters. The \code{UCA} column is not changed.
 #' @seealso \link{getTreesAndUCAs} \link{getTrees}
 #' @export
-refitUCA <- function(clones, exec, dir = NULL, partition = "single", id = "sample",
+refitUCA <- function(clones, build = "igphyml", exec = NULL, dir = NULL, partition = "single", id = "sample",
                      nproc = 1, rm_temp = TRUE, quiet = 0, ...){
   if(!"UCA" %in% colnames(clones)){
     stop("No UCA column found. Please run getTreesAndUCAs first")
   }
 
   # save the UCA related values since getTrees replaces the tree parameters
-  uca_lhoods <- lapply(clones$trees, function(x){
-    parameters <- x$parameters
-    parameters[grepl("^uca_", names(parameters))]
+  # (read from the parameters column, since pml fits in the trees don't hold them)
+  if(!"parameters" %in% colnames(clones)){
+    stop("No parameters column found. Please run getTreesAndUCAs first")
+  }
+  uca_lhoods <- lapply(clones$parameters, function(x){
+    x[grepl("^uca_", names(x))]
   })
   names(uca_lhoods) <- clones$clone_id
 
   if(quiet > 0){
     print("refitting trees with the UCA")
   }
-  clones <- getTrees(clones, build = "igphyml", exec = exec, dir = dir, id = id,
-                     partition = partition, nproc = nproc, rm_temp = rm_temp,
-                     quiet = quiet, ...)
+  if(build == "igphyml"){
+    clones <- getTrees(clones, build = "igphyml", exec = exec, dir = dir, id = id,
+                       partition = partition, nproc = nproc, rm_temp = rm_temp,
+                       quiet = quiet, ...)
+  } else if(build == "pml"){
+    clones <- getTrees(clones, build = "pml", dir = dir, id = id, nproc = nproc,
+                       rm_temp = rm_temp, quiet = quiet, ...)
+  } else{
+    stop("build must be either 'igphyml' or 'pml'")
+  }
+
+  # getTrees only fills the parameters column for igphyml/raxml builds
+  if(!"parameters" %in% colnames(clones)){
+    clones$parameters <- vector("list", nrow(clones))
+  }
 
   # getTrees may reorder clones, so match by clone id
   for(i in seq_len(nrow(clones))){
@@ -3325,13 +3446,11 @@ refitUCA <- function(clones, exec, dir = NULL, partition = "single", id = "sampl
     germline_node <- ape::getMRCA(tree, tree$tip.label)
     tree$nodes[[germline_node]]$sequence <- uca
 
-    parameters <- tree$parameters
-    if(is.null(parameters)){
-      parameters <- list()
-    }
     lhoods <- uca_lhoods[[clones$clone_id[i]]]
-    parameters[names(lhoods)] <- lhoods
-    tree$parameters <- parameters
+    parameters <- combineUcaParameters(tree$parameters, lhoods)
+    if(!inherits(tree$parameters, "pml")){
+      tree$parameters <- parameters
+    }
 
     clones$trees[[i]] <- tree
     clones$parameters[[i]] <- parameters
@@ -3345,6 +3464,7 @@ refitUCA <- function(clones, exec, dir = NULL, partition = "single", id = "sampl
 #' @param python        Specify the python call for your system. This is the call
 #'                      on command line that issues the python you want to use.
 #'                      "python3" by default.
+#' @export
 
 installPythonDependencies <- function(python = "python3"){
   python_path <- Sys.which(python)

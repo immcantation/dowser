@@ -6,7 +6,8 @@
 \usage{
 refitUCA(
   clones,
-  exec,
+  build = "igphyml",
+  exec = NULL,
   dir = NULL,
   partition = "single",
   id = "sample",
@@ -19,7 +20,9 @@ refitUCA(
 \arguments{
 \item{clones}{The output of \link{getTreesAndUCAs}}
 
-\item{exec}{File path to the IgPhyML executable}
+\item{build}{What tree building method to use, "igphyml" (default) or "pml".}
+
+\item{exec}{File path to the IgPhyML executable. Only needed if \code{build = "igphyml"}}
 
 \item{dir}{The file path of the directory of where data is saved. NULL is default.}
 

@@ -7,10 +7,11 @@
 getTreesAndUCAs(
   clones,
   data,
-  exec,
+  exec = NULL,
   model_folder,
   references,
   dir = NULL,
+  build = "pml",
   model_folder_igk = NULL,
   model_folder_igl = NULL,
   partition = "single",
@@ -47,6 +48,8 @@ getTreesAndUCAs(
 \item{references}{Reference genes. See \link{readIMGT}}
 
 \item{dir}{The file path of the directory of where data is saved. NULL is default.}
+
+\item{build}{What tree building method to use.}
 
 \item{model_folder_igk}{The file path to the OLGA default model files for IGK}
 

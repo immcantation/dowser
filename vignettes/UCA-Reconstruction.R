@@ -4,17 +4,19 @@
 
 ## ## Preparing for UCA Estimation
 
-## ### Obtain the OLGA Model Folder
+## ### Obtain the OLGA model folder
 ## We use `OLGA` for part of our UCA estimation. Please clone their github (you will need this later).
+
+## Open a terminal (Mac/Linux) or Command Prompt (Windows) and run:
 ## ```{bash, eval=FALSE, warning=FALSE, message=FALSE}
 ## git clone https://github.com/statbiophys/OLGA.git
 ## ```
 
 
-## ### Have Python and some Packages Installed
+## ### Have Python and some packages installed
 ## Before proceeding, verify that Python is installed on your system.
 
-## Open a terminal (Mac/Linux) or Command Prompt (Windows) and run:
+## From the terminal run:
 ##   ```{bash, eval=FALSE, warning=FALSE, message=FALSE}
 ## python --version
 ## # or, on some systems:
@@ -25,7 +27,7 @@
 ## 
 ## To install Python, go to [https://www.python.org/downloads/](https://www.python.org/downloads/) and download the latest stable version for your operating system (Windows, macOS, or Linux).
 
-## Once you have Python installed you can use the following function to install the packages needed for UCA estimation. 
+## Once you have Python installed you can use the following R function to install the packages needed for UCA estimation. 
 ## ```{r, eval=FALSE, warning=FALSE, message=FALSE}
 ## py_path <- Sys.which("python3") # it may be python
 ## dowser::installPythonDependencies(python = py_path)
@@ -39,9 +41,9 @@
 ## 
 ## ## Data Pre-processing 
 ## 
-## Before this can occur, B cell sequences must be separated into clonal groups,
-## had their clonal germline sequences reconstructed, and in the case of paired 
-## chain estimation, had the light subgroup identified. At this point we assume 
+## Before this can occur, B cell sequences must be [annotated to a reference database](https://github.com/hoehnlab/airrblast),
+## [separated into clonal groups, had their clonal germline sequences reconstructed, 
+## and in the case of paired chain estimation, had the light subgroup identified](https://immcantation.readthedocs.io/en/stable/getting_started/10x_tutorial.html). At this point we assume 
 ## that clonal identification has been completed. This example will show how to 
 ## find the UCA for a paired lineage, although it can be run on just one chain.
 ## 
@@ -69,15 +71,17 @@
 # ## Estimating the UCA
 ## 
 ## You should now have a clone object with 4 clones. To do reconstruct the trees and UCAs, use the `getTreesAndUCAs` function in R. The base inputs of this function are:
+##
 ##  - clones = the clones object
 ## - data = your input airr tsv (ExampleMixedDb here)
 ## - references = references read in using readIMGT
 ## - exec = the location of the IgPhyML executable
-## - model_folder = the folder that contains Olga's heavy chain model parameters
+## - model_folder = the folder that contains OLGA's heavy chain model parameters
 ## 
-## Additionally, for paired estimation you'll want to include:
-## - model_folder_igk = the folder that contains Olga's light chain kappa model parameters  -- not required for heavy chain only inference
-## - model_folder_igl = the folder that contains Olga's light chain lambda model parameters -- not required for heavy chain only inference
+## Additionally, for jointly estimate paired chain UCA estimation you'll want to include:
+##
+## - model_folder_igk = the folder that contains OLGA's light chain kappa model parameters  -- not required for heavy chain only inference
+## - model_folder_igl = the folder that contains OLGA's light chain lambda model parameters -- not required for heavy chain only inference
 ## - chain = "HL", tells the function to estimate both chains 
 ## - partition = "hl", tells IgPhyML to partition tree reconstruction by chain
 ##
